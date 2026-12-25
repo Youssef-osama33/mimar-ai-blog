@@ -1,101 +1,112 @@
-# معمار AI — منصة الأطروحات والتحليلات الاستراتيجية العربية
+# Mimar AI — Arabic Strategic Analysis & Long-Form Thesis Platform
 
-> **عاوز أكتب أطروحة، مش أخبار.**
+> **Long-form, source-backed strategic theses — not daily news.**
 
-منصة ويب عربية بالكامل (**RTL**) مبنية بـ **Next.js (App Router + TypeScript)** لنشر وإدارة الأطروحات التحليلية المعمّقة، مع دعم متكامل لـ **Markdown**، معادلات **KaTeX** الرياضية، وتلوين الشيفرات البرمجية، ومحرر داخلي ثنائي الشاشة يتضمن قائمة معايير الأطروحة قبل النشر.
-
----
-
-## الإصدار الحالي
-
-- **الإصدار:** `v1.0.0`
-- **المستودع:** `mimar-ai-blog`
+**Mimar AI** (`معمار AI`) is a full-stack Arabic **RTL** publishing platform built with **Next.js (App Router + TypeScript)** for writing, structuring, and reading deeply researched analytical theses across technology, geopolitics, energy, and applied mathematics.
 
 ---
 
-## الأقسام الستة الرئيسية
+## Current Release
 
-1. **الذكاء الاصطناعي والجغرافيا السياسية**
-2. **الأمن السيبراني**
-3. **الحوسبة الكمية**
-4. **الطاقة**
-5. **البنية التحتية الرقمية**
-6. **الرياضيات التطبيقية**
+- **Version:** `v1.0.0`
+- **Repository:** `Youssef-osama33/mimar-ai-blog`
 
 ---
 
-## أبرز المميزات
+## Six Core Sections
 
-- **تجربة قراءة عربية طويلة (RTL):** خطوط `Noto Naskh Arabic` للمحتوى الطويل و`IBM Plex Sans Arabic` للواجهة، مع وضع نهاري/ليلي محفوظ محلياً وفهرس محتويات جانبي يتتبع التمرير (`Table of Contents`) وشريط تقدّم القراءة.
-- **محرر أطروحات داخلي (`/write` و `/edit/[slug]`):**
-  - عرض منقسم (كتابة / معاينة حيّة).
-  - **قائمة معايير الأطروحة قبل النشر (10 بنود)** تفاعلية.
-  - **شريط تقدّم لعدد الكلمات نحو 4,500 كلمة** يُحسب تلقائياً.
-  - زر **«إدراج قالب هيكل فارغ»** ينشئ تقسيمات الأقسام، الوصف مقابل التحليل، الجداول، قسم `Steelman`، وقائمة المصادر.
-  - حفظ تلقائي للمسودة داخل المتصفح.
-- **دعم المحتوى التقني والرياضي:** جداول `GFM`، معادلات `LaTeX` عبر `KaTeX` باتجاه `LTR` سليم، وكتل كود مع تلوين `highlight.js` وزر نسخ.
-- **تصفية وبحث فوري:** تصفية حسب الأقسام الستة، الوسوم، والبحث النصي المباشر.
-- **التعليقات والنشرة البريدية:** نظام تعليقات مع ردود ونشرة بريدية محفوظة محلياً في `data/`.
-- **تخزين Markdown مرن:** كل أطروحة تُحفظ كملف `.md` مع بيانات `YAML frontmatter` داخل `content/posts/`.
+1. **AI & Geopolitics** (`الذكاء الاصطناعي والجغرافيا السياسية`)
+2. **Cybersecurity** (`الأمن السيبراني`)
+3. **Quantum Computing** (`الحوسبة الكمية`)
+4. **Energy** (`الطاقة`)
+5. **Digital Infrastructure** (`البنية التحتية الرقمية`)
+6. **Applied Mathematics** (`الرياضيات التطبيقية`)
 
 ---
 
-## معايير الأطروحة العشرة
+## Key Features
 
-1. الطول المستهدف: **4,500 كلمة أو أكثر**
-2. **3 إلى 5 مصادر** موثّقة لكل قسم بتفريعاته
-3. توثيق **كل رقم أو إحصائية** بمصدره المباشر
-4. تضمين جداول مقارنة أو بيانات أو خطوط زمنية
-5. تدفق منطقي مترابط بين الأقسام كسرد واحد
-6. تعريف المصطلحات التقنية عند أول ظهور
-7. فصل واضح بين **الوصف (حقائق)** و**التحليل (رأي الكاتب)**
-8. عرض أقوى نسخة من الرأي المخالف (**Steelman**) قبل الرد
-9. خاتمة بنتائج عملية وتوصيات ملموسة
-10. مراجعة نهائية لعمق الاستشهاد واكتمال التحليل
+- **Arabic RTL Long-Form Reading Experience:** Styled with `Noto Naskh Arabic` for extended prose and `IBM Plex Sans Arabic` for UI elements, persisted light/dark mode, a reading progress bar, and a sticky scroll-spy Table of Contents.
+- **In-Browser Thesis Editor (`/write` & `/edit/[slug]`):**
+  - Split-pane Markdown editor with live rendered preview.
+  - **Interactive 10-point Thesis Standards Checklist** built into the editor.
+  - Automatic **word count progress tracker** targeting **4,500+ words**.
+  - **Insert Empty Structural Template** button for headings, fact vs. analysis separation, comparison tables, Steelman section, and source list.
+  - Local browser draft autosave.
+- **Technical & Mathematical Support:** GitHub-Flavored Markdown tables (`remark-gfm`), inline and block **LaTeX** math (`KaTeX`, kept properly LTR inside RTL pages), and syntax-highlighted code blocks (`highlight.js`) with one-click copy.
+- **Discovery & Engagement:** Category filtering across all six pillars, clickable tags, instant search, nested comments/replies, and a weekly newsletter signup.
+- **Portable File-Based Content:** Every thesis is stored as a plain `.md` file with YAML frontmatter under `content/posts/`.
 
 ---
 
-## بنية المشروع
+## Thesis Quality Standards
+
+1. Target length: **4,500+ words**
+2. **3–5 verified sources** per section and sub-section
+3. Every statistic or number cited directly to its source
+4. Reference **comparison tables, data breakdowns, or timelines**
+5. Cohesive narrative flow connecting all sections
+6. Clear definitions for technical terms on first appearance
+7. Explicit separation of **description (facts/data)** and **analysis (author's view)**
+8. **Steelman** of the strongest opposing argument before responding
+9. Conclusion with concrete, actionable takeaways
+10. Final pre-publication review for citation depth and analytical completeness
+
+---
+
+## Project Structure
 
 ```text
-├── content/posts/          # ملفات الأطروحات والقوالب الهيكلية (.md)
-├── data/                   # التعليقات والمشتركون (.json)
-├── public/images/          # صور الأغلفة
+├── content/posts/          # Thesis & planning outline Markdown files (.md)
+├── data/                   # Comments & newsletter subscribers (.json)
+├── public/images/          # Cover illustrations
 └── src/
     ├── app/
-    │   ├── api/            # واجهات posts / comments / newsletter
-    │   ├── about/          # صفحة المنهجية ومعايير المنصة
-    │   ├── edit/[slug]/    # تعديل أطروحة موجودة
-    │   ├── posts/[slug]/   # صفحة قراءة الأطروحة
-    │   ├── write/          # محرر الأطروحات الجديد
-    │   ├── globals.css     # نظام التصميم (RTL + Light/Dark)
-    │   ├── layout.tsx      # التخطيط الرئيسي والخطوط العربية
-    │   └── page.tsx        # الصفحة الرئيسية والأقسام الستة
-    ├── components/         # المكونات التفاعلية (المحرر، المستعرض، التعليقات...)
-    └── lib/                # قراءة/حفظ Markdown، البيانات، والأنواع
+    │   ├── api/            # REST endpoints: posts, comments, newsletter
+    │   ├── about/          # Editorial standards & Markdown/LaTeX cheat sheet
+    │   ├── edit/[slug]/    # Edit an existing thesis or outline
+    │   ├── posts/[slug]/   # Thesis reading view
+    │   ├── write/          # Split-pane thesis editor
+    │   ├── globals.css     # RTL design system (Light / Dark themes)
+    │   ├── layout.tsx      # Root layout & Arabic/mono Google Fonts
+    │   └── page.tsx        # Homepage with 6 pillars & searchable archive
+    ├── components/         # Interactive UI components
+    └── lib/                # Markdown CRUD, JSON storage, and shared types
 ```
 
 ---
 
-## التشغيل المحلي
+## Getting Started
+
+### 1. Run Locally
+
+**Prerequisites:** Node.js 20+ and npm.
 
 ```bash
+git clone https://github.com/Youssef-osama33/mimar-ai-blog.git
+cd mimar-ai-blog
 npm install
 npm run dev
 ```
 
-ثم افتح `http://localhost:3000` في المتصفح.
+Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-وللتحقق من بناء الإنتاج:
+### 2. Production Build
 
 ```bash
 npm run build
 npm start
 ```
 
+### 3. Deploy Online (Vercel)
+
+1. Go to [vercel.com](https://vercel.com) and sign in with GitHub.
+2. Click **Add New → Project** and import `Youssef-osama33/mimar-ai-blog`.
+3. Keep the default Next.js build settings and click **Deploy**.
+
 ---
 
-## ملاحظات مهمة قبل الإطلاق العام
+## Production Notes
 
-- حالياً الحفظ يتم في ملفات محلية (`content/posts/*.md` و `data/*.json`). للنشر على بيئات Serverless مثل Vercel يُنصح بربط قاعدة بيانات (مثل PostgreSQL / Prisma) لتخزين التعليقات والمشتركين والمسودات.
-- يُنصح بإضافة **مصادقة/تسجيل دخول (Authentication)** لحماية صفحات `/write` و `/edit` وعمليات الحذف قبل إتاحة الموقع للعامة.
+- **Persistence:** Content, comments, and newsletter signups are currently stored on the local filesystem (`content/posts/*.md` and `data/*.json`). On serverless platforms like Vercel, editing/publishing from `/write`, comments, and newsletter writes will not persist across deployments — connect a database (e.g., PostgreSQL with Prisma) before opening public writes.
+- **Security:** Add authentication before exposing `/write`, `/edit`, and delete actions publicly.
