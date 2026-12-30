@@ -1,15 +1,5 @@
-import fs from "node:fs";
-import path from "node:path";
-import matter from "gray-matter";
+import { getDb, newId } from "./db";
 import type { Post, PostMeta, TocItem } from "./types";
-
-const POSTS_DIR = path.join(process.cwd(), "content", "posts");
-
-function ensurePostsDir() {
-  if (!fs.existsSync(POSTS_DIR)) {
-    fs.mkdirSync(POSTS_DIR, { recursive: true });
-  }
-}
 
 export function slugify(input: string): string {
   const ascii = input
@@ -20,23 +10,11 @@ export function slugify(input: string): string {
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "");
   if (ascii.length >= 2) return ascii;
-  // Fallback for Arabic-only titles so slugs stay filesystem/URL safe
   return `thesis-${Date.now().toString(36)}`;
 }
 
-function isSafeSlug(slug: string): boolean {
+export function isSafeSlug(slug: string): boolean {
   return /^[a-z0-9-]+$/.test(slug) && slug.length > 0 && slug.length <= 120;
-}
-
-function resolvePostPath(slug: string): string {
-  if (!isSafeSlug(slug)) {
-    throw new Error("Invalid post slug");
-  }
-  const fullPath = path.join(POSTS_DIR, `${slug}.md`);
-  if (!fullPath.startsWith(POSTS_DIR + path.sep)) {
-    throw new Error("Invalid post path");
-  }
-  return fullPath;
 }
 
 export function calculateReadingTime(markdown: string): {
@@ -50,7 +28,6 @@ export function calculateReadingTime(markdown: string): {
     .replace(/[#>*_`|~[\]()-]/g, " ")
     .trim();
   const words = plain ? plain.split(/\s+/).length : 0;
-  // Arabic long-form analytical reading speed (~190 wpm)
   const minutes = Math.max(1, Math.round(words / 190));
   return {
     readingTime: `${minutes} د قراءة`,
@@ -101,102 +78,113 @@ export function extractToc(markdown: string): TocItem[] {
   return toc;
 }
 
-function parsePostFile(slug: string, raw: string): Post {
-  const { data, content } = matter(raw);
-  const { readingTime, wordCount } = calculateReadingTime(content);
-
-  const tags = Array.isArray(data.tags)
-    ? data.tags.map((t) => String(t).trim()).filter(Boolean)
-    : typeof data.tags === "string"
-      ? data.tags
-          .split(/[،,]/)
-          .map((t) => t.trim())
-          .filter(Boolean)
-      : [];
-
-  const statusRaw = typeof data.status === "string" ? data.status : "published";
-  const status =
-    statusRaw === "outline" || statusRaw === "draft" ? statusRaw : "published";
-
-  return {
-    slug,
-    title: typeof data.title === "string" ? data.title : slug,
-    excerpt:
-      typeof data.excerpt === "string"
-        ? data.excerpt
-        : content.slice(0, 160).replace(/[#*`$\n]/g, " ").trim() + "…",
-    date:
-      data.date instanceof Date
-        ? data.date.toISOString().slice(0, 10)
-        : typeof data.date === "string"
-          ? data.date
-          : new Date().toISOString().slice(0, 10),
-    category:
-      typeof data.category === "string"
-        ? data.category
-        : "البنية التحتية الرقمية",
-    tags,
-    author: typeof data.author === "string" ? data.author : "يوسف أسامة",
-    coverImage:
-      typeof data.coverImage === "string" && data.coverImage.trim()
-        ? data.coverImage.trim()
-        : undefined,
-    featured: Boolean(data.featured),
-    status,
-    series: typeof data.series === "string" ? data.series : undefined,
-    seriesOrder:
-      typeof data.seriesOrder === "number" ? data.seriesOrder : undefined,
-    sourcesCount:
-      typeof data.sourcesCount === "number" ? data.sourcesCount : undefined,
-    readingTime,
-    wordCount,
-    content: content.trim(),
-    toc: extractToc(content),
-  };
-}
-
-export function getAllPosts(): PostMeta[] {
-  ensurePostsDir();
-  const files = fs
-    .readdirSync(POSTS_DIR)
-    .filter((f) => f.endsWith(".md") || f.endsWith(".mdx"));
-
-  const posts = files.map((file) => {
-    const slug = file.replace(/\.(md|mdx)$/, "");
-    const raw = fs.readFileSync(path.join(POSTS_DIR, file), "utf-8");
-    const post = parsePostFile(slug, raw);
-    const { content: _c, toc: _t, ...meta } = post;
-    void _c;
-    void _t;
-    return meta;
-  });
-
-  return posts.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-}
-
-export function getPostBySlug(slug: string): Post | null {
-  ensurePostsDir();
+function parseTags(tagsJson: string): string[] {
   try {
-    const filePath = resolvePostPath(slug);
-    if (!fs.existsSync(filePath)) return null;
-    const raw = fs.readFileSync(filePath, "utf-8");
-    return parsePostFile(slug, raw);
+    const parsed = JSON.parse(tagsJson);
+    return Array.isArray(parsed) ? parsed.map((t) => String(t)) : [];
   } catch {
-    return null;
+    return [];
   }
 }
 
-export function getRelatedPosts(current: PostMeta, limit = 3): PostMeta[] {
-  const all = getAllPosts().filter((p) => p.slug !== current.slug);
+interface PostRow {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  content: string;
+  date: string;
+  category: string;
+  tagsJson: string;
+  authorName: string;
+  coverImage: string | null;
+  featured: number;
+  status: string;
+  tierRequired: string;
+  series: string | null;
+  seriesOrder: number | null;
+  sourcesCount: number | null;
+  readingTime: string;
+  wordCount: number;
+}
+
+function toPostMeta(row: PostRow): PostMeta {
+  const status =
+    row.status === "outline" || row.status === "draft"
+      ? row.status
+      : "published";
+  const tierRequired =
+    row.tierRequired === "PLUS" || row.tierRequired === "STANDARD"
+      ? row.tierRequired
+      : "FREE";
+
+  return {
+    slug: row.slug,
+    title: row.title,
+    excerpt: row.excerpt,
+    date: row.date,
+    category: row.category,
+    tags: parseTags(row.tagsJson),
+    author: row.authorName,
+    coverImage: row.coverImage ?? undefined,
+    featured: Boolean(row.featured),
+    status,
+    tierRequired,
+    series: row.series ?? undefined,
+    seriesOrder: row.seriesOrder ?? undefined,
+    sourcesCount: row.sourcesCount ?? undefined,
+    readingTime: row.readingTime,
+    wordCount: row.wordCount,
+  };
+}
+
+function toPost(row: PostRow): Post {
+  return {
+    ...toPostMeta(row),
+    content: row.content,
+    toc: extractToc(row.content),
+  };
+}
+
+export async function getAllPosts(options?: {
+  includeDrafts?: boolean;
+}): Promise<PostMeta[]> {
+  const db = getDb();
+  const rows = (
+    options?.includeDrafts
+      ? db
+          .prepare("SELECT * FROM posts ORDER BY date DESC, createdAt DESC")
+          .all()
+      : db
+          .prepare(
+            "SELECT * FROM posts WHERE status IN ('published', 'outline') ORDER BY date DESC, createdAt DESC"
+          )
+          .all()
+  ) as unknown as PostRow[];
+  return rows.map(toPostMeta);
+}
+
+export async function getPostBySlug(slug: string): Promise<Post | null> {
+  if (!isSafeSlug(slug)) return null;
+  const db = getDb();
+  const row = db
+    .prepare("SELECT * FROM posts WHERE slug = ?")
+    .get(slug) as unknown as PostRow | undefined;
+  return row ? toPost(row) : null;
+}
+
+export async function getRelatedPosts(
+  current: PostMeta,
+  limit = 2
+): Promise<PostMeta[]> {
+  const all = (await getAllPosts()).filter((p) => p.slug !== current.slug);
   return all
     .map((post) => {
       let score = 0;
       if (post.category === current.category) score += 3;
       if (current.series && post.series === current.series) score += 4;
-      const sharedTags = post.tags.filter((t) =>
-        current.tags.map((x) => x.toLowerCase()).includes(t.toLowerCase())
-      );
-      score += sharedTags.length * 2;
+      const currentTags = new Set(current.tags.map((x) => x.toLowerCase()));
+      score += post.tags.filter((t) => currentTags.has(t.toLowerCase())).length * 2;
       return { post, score };
     })
     .sort((a, b) => b.score - a.score || (a.post.date < b.post.date ? 1 : -1))
@@ -212,17 +200,22 @@ export interface SavePostInput {
   category: string;
   tags: string[];
   author: string;
+  authorId?: string;
   coverImage?: string;
   featured?: boolean;
   status?: "published" | "outline" | "draft";
+  tierRequired?: "FREE" | "STANDARD" | "PLUS";
   series?: string;
   seriesOrder?: number;
   sourcesCount?: number;
   content: string;
 }
 
-export function savePost(input: SavePostInput, overwrite = false): Post {
-  ensurePostsDir();
+export async function savePost(
+  input: SavePostInput,
+  overwrite = false
+): Promise<Post> {
+  const db = getDb();
   const baseSlug = slugify(input.slug || input.title);
   if (!baseSlug || !isSafeSlug(baseSlug)) {
     throw new Error("تعذّر توليد رابط صالح من العنوان.");
@@ -231,54 +224,130 @@ export function savePost(input: SavePostInput, overwrite = false): Post {
   let finalSlug = baseSlug;
   if (!overwrite) {
     let counter = 2;
-    while (fs.existsSync(resolvePostPath(finalSlug))) {
+    while (db.prepare("SELECT id FROM posts WHERE slug = ?").get(finalSlug)) {
       finalSlug = `${baseSlug}-${counter}`;
       counter += 1;
     }
   }
 
-  const filePath = resolvePostPath(finalSlug);
-  const frontmatter: Record<string, unknown> = {
-    title: input.title.trim(),
-    excerpt: input.excerpt.trim(),
-    date: input.date?.trim() || new Date().toISOString().slice(0, 10),
-    category: input.category.trim() || "البنية التحتية الرقمية",
-    tags: input.tags.map((t) => t.trim()).filter(Boolean),
-    author: input.author.trim() || "يوسف أسامة",
-    featured: Boolean(input.featured),
-    status: input.status || "published",
-  };
+  const now = new Date().toISOString();
+  const { readingTime, wordCount } = calculateReadingTime(input.content);
+  const tagsJson = JSON.stringify(input.tags.map((t) => t.trim()).filter(Boolean));
+  const date = input.date?.trim() || now.slice(0, 10);
+  const category = input.category.trim() || "البنية التحتية الرقمية";
+  const authorName = input.author.trim() || "يوسف أسامة";
+  const coverImage = input.coverImage?.trim() || null;
+  const featured = input.featured ? 1 : 0;
+  const status = input.status || "draft";
+  const tierRequired = input.tierRequired || "FREE";
+  const series = input.series?.trim() || null;
+  const seriesOrder =
+    typeof input.seriesOrder === "number" && !Number.isNaN(input.seriesOrder)
+      ? input.seriesOrder
+      : null;
+  const sourcesCount =
+    typeof input.sourcesCount === "number" && !Number.isNaN(input.sourcesCount)
+      ? input.sourcesCount
+      : null;
 
-  if (input.coverImage && input.coverImage.trim()) {
-    frontmatter.coverImage = input.coverImage.trim();
-  }
-  if (input.series && input.series.trim()) {
-    frontmatter.series = input.series.trim();
-  }
-  if (typeof input.seriesOrder === "number" && !Number.isNaN(input.seriesOrder)) {
-    frontmatter.seriesOrder = input.seriesOrder;
-  }
-  if (typeof input.sourcesCount === "number" && !Number.isNaN(input.sourcesCount)) {
-    frontmatter.sourcesCount = input.sourcesCount;
+  if (overwrite) {
+    const existing = db
+      .prepare("SELECT * FROM posts WHERE slug = ?")
+      .get(finalSlug) as unknown as PostRow | undefined;
+    if (!existing) throw new Error("الأطروحة غير موجودة");
+
+    // Snapshot previous version in post_revisions
+    db.prepare(
+      `INSERT INTO post_revisions (id, postId, title, excerpt, content, status, wordCount, editorId, createdAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      newId(),
+      existing.id,
+      existing.title,
+      existing.excerpt,
+      existing.content,
+      existing.status,
+      existing.wordCount,
+      input.authorId ?? null,
+      now
+    );
+
+    db.prepare(
+      `UPDATE posts SET
+        title = ?, excerpt = ?, content = ?, date = ?, category = ?, tagsJson = ?,
+        authorName = ?, coverImage = ?, featured = ?, status = ?, tierRequired = ?,
+        series = ?, seriesOrder = ?, sourcesCount = ?, readingTime = ?, wordCount = ?,
+        updatedAt = ?
+       WHERE slug = ?`
+    ).run(
+      input.title.trim(),
+      input.excerpt.trim(),
+      input.content.trim(),
+      date,
+      category,
+      tagsJson,
+      authorName,
+      coverImage,
+      featured,
+      status,
+      tierRequired,
+      series,
+      seriesOrder,
+      sourcesCount,
+      readingTime,
+      wordCount,
+      now,
+      finalSlug
+    );
+  } else {
+    db.prepare(
+      `INSERT INTO posts (
+        id, slug, title, excerpt, content, date, category, tagsJson,
+        authorName, authorId, coverImage, featured, status, tierRequired,
+        series, seriesOrder, sourcesCount, readingTime, wordCount, createdAt, updatedAt
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      newId(),
+      finalSlug,
+      input.title.trim(),
+      input.excerpt.trim(),
+      input.content.trim(),
+      date,
+      category,
+      tagsJson,
+      authorName,
+      input.authorId ?? null,
+      coverImage,
+      featured,
+      status,
+      tierRequired,
+      series,
+      seriesOrder,
+      sourcesCount,
+      readingTime,
+      wordCount,
+      now,
+      now
+    );
   }
 
-  const markdown = matter.stringify(`\n${input.content.trim()}\n`, frontmatter);
-  fs.writeFileSync(filePath, markdown, "utf-8");
-
-  return parsePostFile(finalSlug, markdown);
+  const saved = db
+    .prepare("SELECT * FROM posts WHERE slug = ?")
+    .get(finalSlug) as unknown as PostRow;
+  return toPost(saved);
 }
 
-export function deletePost(slug: string): boolean {
-  ensurePostsDir();
-  const filePath = resolvePostPath(slug);
-  if (!fs.existsSync(filePath)) return false;
-  fs.unlinkSync(filePath);
-  return true;
+export async function deletePost(slug: string): Promise<boolean> {
+  if (!isSafeSlug(slug)) return false;
+  const db = getDb();
+  const res = db.prepare("DELETE FROM posts WHERE slug = ?").run(slug);
+  return res.changes > 0;
 }
 
-export function getAllTags(): { tag: string; count: number }[] {
+export async function getAllTags(): Promise<{ tag: string; count: number }[]> {
+  const posts = await getAllPosts();
   const counts = new Map<string, number>();
-  for (const post of getAllPosts()) {
+  for (const post of posts) {
     for (const tag of post.tags) {
       counts.set(tag, (counts.get(tag) ?? 0) + 1);
     }

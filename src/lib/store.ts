@@ -1,81 +1,117 @@
-import fs from "node:fs";
-import path from "node:path";
-import crypto from "node:crypto";
+import { getDb, newId } from "./db";
 import type { CommentItem } from "./types";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const COMMENTS_FILE = path.join(DATA_DIR, "comments.json");
-const NEWSLETTER_FILE = path.join(DATA_DIR, "newsletter.json");
+export async function getCommentsBySlug(
+  slug: string,
+  includeHidden = false
+): Promise<CommentItem[]> {
+  const db = getDb();
+  const rows = (
+    includeHidden
+      ? db
+          .prepare("SELECT * FROM comments WHERE slug = ? ORDER BY createdAt ASC")
+          .all(slug)
+      : db
+          .prepare(
+            "SELECT * FROM comments WHERE slug = ? AND status = 'VISIBLE' ORDER BY createdAt ASC"
+          )
+          .all(slug)
+  ) as unknown as {
+    id: string;
+    slug: string;
+    author: string;
+    body: string;
+    status: string;
+    parentId: string | null;
+    createdAt: string;
+  }[];
 
-function ensureDataDir() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
+  return rows.map((r) => ({
+    id: r.id,
+    slug: r.slug,
+    author: r.author,
+    body: r.body,
+    status: r.status,
+    createdAt: r.createdAt,
+    ...(r.parentId ? { parentId: r.parentId } : {}),
+  }));
 }
 
-function readJsonArray<T>(filePath: string): T[] {
-  ensureDataDir();
-  if (!fs.existsSync(filePath)) return [];
-  try {
-    const raw = fs.readFileSync(filePath, "utf-8");
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeJsonArray<T>(filePath: string, data: T[]) {
-  ensureDataDir();
-  fs.writeFileSync(filePath, JSON.stringify(data, null, 2) + "\n", "utf-8");
-}
-
-export function getCommentsBySlug(slug: string): CommentItem[] {
-  const all = readJsonArray<CommentItem>(COMMENTS_FILE);
-  return all
-    .filter((c) => c.slug === slug)
-    .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
-}
-
-export function addComment(input: {
+export async function addComment(input: {
   slug: string;
   author: string;
   body: string;
+  userId?: string;
   parentId?: string;
-}): CommentItem {
-  const all = readJsonArray<CommentItem>(COMMENTS_FILE);
-  const item: CommentItem = {
-    id: crypto.randomUUID(),
+}): Promise<CommentItem> {
+  const db = getDb();
+  const post = db
+    .prepare("SELECT id FROM posts WHERE slug = ?")
+    .get(input.slug) as { id: string } | undefined;
+  if (!post) throw new Error("الأطروحة غير موجودة");
+
+  const id = newId();
+  const createdAt = new Date().toISOString();
+  db.prepare(
+    `INSERT INTO comments (id, postId, slug, author, userId, body, status, parentId, createdAt)
+     VALUES (?, ?, ?, ?, ?, ?, 'VISIBLE', ?, ?)`
+  ).run(
+    id,
+    post.id,
+    input.slug,
+    input.author.trim(),
+    input.userId ?? null,
+    input.body.trim(),
+    input.parentId ?? null,
+    createdAt
+  );
+
+  return {
+    id,
     slug: input.slug,
     author: input.author.trim(),
     body: input.body.trim(),
-    createdAt: new Date().toISOString(),
+    status: "VISIBLE",
+    createdAt,
     ...(input.parentId ? { parentId: input.parentId } : {}),
   };
-  all.push(item);
-  writeJsonArray(COMMENTS_FILE, all);
-  return item;
 }
 
-export interface Subscriber {
-  email: string;
-  subscribedAt: string;
-}
-
-export function addSubscriber(email: string): {
-  status: "subscribed" | "exists";
-  count: number;
-} {
+export async function addSubscriber(
+  email: string,
+  countryCode?: string
+): Promise<{ status: "subscribed" | "exists"; count: number }> {
+  const db = getDb();
   const normalized = email.trim().toLowerCase();
-  const list = readJsonArray<Subscriber>(NEWSLETTER_FILE);
-  if (list.some((s) => s.email === normalized)) {
-    return { status: "exists", count: list.length };
+  const existing = db
+    .prepare("SELECT id FROM newsletter_subscribers WHERE email = ?")
+    .get(normalized);
+
+  if (!existing) {
+    db.prepare(
+      `INSERT INTO newsletter_subscribers (id, email, countryCode, subscribedAt)
+       VALUES (?, ?, ?, ?)`
+    ).run(
+      newId(),
+      normalized,
+      countryCode?.toUpperCase() || null,
+      new Date().toISOString()
+    );
   }
-  list.push({ email: normalized, subscribedAt: new Date().toISOString() });
-  writeJsonArray(NEWSLETTER_FILE, list);
-  return { status: "subscribed", count: list.length };
+
+  const row = db
+    .prepare("SELECT COUNT(*) AS cnt FROM newsletter_subscribers")
+    .get() as { cnt: number };
+  return {
+    status: existing ? "exists" : "subscribed",
+    count: row.cnt,
+  };
 }
 
-export function getSubscriberCount(): number {
-  return readJsonArray<Subscriber>(NEWSLETTER_FILE).length;
+export async function getSubscriberCount(): Promise<number> {
+  const db = getDb();
+  const row = db
+    .prepare("SELECT COUNT(*) AS cnt FROM newsletter_subscribers")
+    .get() as { cnt: number };
+  return row.cnt;
 }

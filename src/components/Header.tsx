@@ -1,12 +1,29 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { PenLine } from "lucide-react";
+import { LayoutDashboard, LogIn, PenLine, User } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
+
+interface HeaderUser {
+  name: string;
+  role: "ADMIN" | "AUTHOR" | "READER";
+  tier: "FREE" | "STANDARD" | "PLUS";
+}
 
 export function Header() {
   const pathname = usePathname();
+  const [user, setUser] = useState<HeaderUser | null>(null);
+
+  useEffect(() => {
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => setUser(d.user ?? null))
+      .catch(() => setUser(null));
+  }, [pathname]);
+
+  const isStaff = user?.role === "ADMIN" || user?.role === "AUTHOR";
 
   return (
     <header className="site-header">
@@ -27,25 +44,63 @@ export function Header() {
             الأطروحات
           </Link>
           <Link href="/#pillars" className="nav-link">
-            الأقسام الستة
+            الأقسام
           </Link>
-          <Link href="/#archive" className="nav-link">
-            الأرشيف
+          <Link
+            href="/pricing"
+            className={`nav-link ${pathname === "/pricing" ? "active" : ""}`}
+          >
+            الاشتراكات
           </Link>
           <Link
             href="/about"
             className={`nav-link ${pathname === "/about" ? "active" : ""}`}
           >
-            معايير المنصة
+            المعايير
           </Link>
+          {user?.role === "ADMIN" && (
+            <Link
+              href="/admin"
+              className={`nav-link ${pathname === "/admin" ? "active" : ""}`}
+              style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
+            >
+              <LayoutDashboard size={14} />
+              <span>لوحة التحكم</span>
+            </Link>
+          )}
         </nav>
 
         <div className="header-actions">
           <ThemeToggle />
-          <Link href="/write" id="header-write-btn" className="btn btn-primary btn-sm">
-            <PenLine size={14} />
-            <span>أطروحة جديدة</span>
-          </Link>
+          {isStaff && (
+            <Link
+              href="/write"
+              id="header-write-btn"
+              className="btn btn-secondary btn-sm"
+            >
+              <PenLine size={14} />
+              <span>كتابة</span>
+            </Link>
+          )}
+          {user ? (
+            <Link
+              href="/account"
+              id="header-account-btn"
+              className="btn btn-primary btn-sm"
+            >
+              <User size={14} />
+              <span>حسابي</span>
+            </Link>
+          ) : (
+            <Link
+              href="/login"
+              id="header-login-btn"
+              className="btn btn-primary btn-sm"
+            >
+              <LogIn size={14} />
+              <span>دخول</span>
+            </Link>
+          )}
         </div>
       </div>
     </header>

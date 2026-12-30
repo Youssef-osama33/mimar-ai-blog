@@ -61,6 +61,7 @@ export interface PostMeta {
   coverImage?: string;
   featured?: boolean;
   status?: "published" | "outline" | "draft";
+  tierRequired?: "FREE" | "STANDARD" | "PLUS";
   series?: string;
   seriesOrder?: number;
   sourcesCount?: number;
@@ -84,6 +85,7 @@ export interface CommentItem {
   slug: string;
   author: string;
   body: string;
+  status?: string;
   createdAt: string;
   parentId?: string;
 }

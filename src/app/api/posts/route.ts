@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { getCurrentUser, isStaff } from "@/lib/auth";
 import { getAllPosts, savePost } from "@/lib/posts";
 
 const createPostSchema = z.object({
@@ -11,6 +12,7 @@ const createPostSchema = z.object({
   coverImage: z.string().trim().max(240).optional(),
   featured: z.boolean().optional(),
   status: z.enum(["published", "outline", "draft"]).optional(),
+  tierRequired: z.enum(["FREE", "STANDARD", "PLUS"]).optional(),
   series: z.string().trim().max(120).optional(),
   seriesOrder: z.number().int().min(1).max(99).optional(),
   sourcesCount: z.number().int().min(0).max(500).optional(),
@@ -19,11 +21,26 @@ const createPostSchema = z.object({
 });
 
 export async function GET() {
-  const posts = getAllPosts();
+  const user = await getCurrentUser();
+  const posts = await getAllPosts({ includeDrafts: isStaff(user) });
   return NextResponse.json({ posts });
 }
 
 export async function POST(req: Request) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json(
+      { error: "يجب تسجيل الدخول أولاً لإنشاء أطروحة." },
+      { status: 401 }
+    );
+  }
+  if (!isStaff(user)) {
+    return NextResponse.json(
+      { error: "صلاحية النشر مقتصرة على الكتّاب والإدارة." },
+      { status: 403 }
+    );
+  }
+
   try {
     const json = await req.json();
     const parsed = createPostSchema.safeParse(json);
@@ -34,7 +51,10 @@ export async function POST(req: Request) {
       );
     }
 
-    const post = savePost(parsed.data, false);
+    const post = await savePost(
+      { ...parsed.data, authorId: user.id, author: parsed.data.author || user.name },
+      false
+    );
     return NextResponse.json({ post }, { status: 201 });
   } catch (err) {
     const message = err instanceof Error ? err.message : "تعذّر حفظ الأطروحة";

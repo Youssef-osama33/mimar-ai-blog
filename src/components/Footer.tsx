@@ -49,7 +49,10 @@ export function Footer() {
             <h4>المنصة</h4>
             <ul className="footer-links">
               <li>
-                <Link href="/write">فتح محرر الأطروحات</Link>
+                <Link href="/pricing">الاشتراكات والباقات</Link>
+              </li>
+              <li>
+                <Link href="/login">تسجيل الدخول</Link>
               </li>
               <li>
                 <Link href="/about">معايير الكتابة والتوثيق</Link>

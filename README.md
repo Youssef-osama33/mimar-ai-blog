@@ -8,8 +8,22 @@
 
 ## Current Release
 
-- **Version:** `v1.0.0`
+- **Version:** `v1.1.0` (Phase 1 — Foundation, Auth, Admin & PPP Subscriptions)
 - **Repository:** `Youssef-osama33/mimar-ai-blog`
+
+---
+
+## What's New in Phase 1 (`v1.1.0`)
+
+- **Real Database Layer (Zero Extra Dependencies):** Built-in Node.js 22 `node:sqlite` (`data/mimar.db`, WAL mode + foreign keys) storing `users`, `sessions`, `posts`, `post_revisions`, `comments`, `newsletter_subscribers`, and `subscriptions` with automatic schema initialization and seeding. A PostgreSQL-ready `prisma/schema.prisma` blueprint is also included for future scaling.
+- **Authentication & Roles (`ADMIN` / `AUTHOR` / `READER`):**
+  - Salted `scrypt` password hashing + timing-safe verification.
+  - Database-backed sessions with `HttpOnly`, `SameSite=Lax` cookies.
+  - `/login`, `/register` (with **WhatsApp number** and **country PPP selector**), and `/account` pages.
+  - Strict route & API protection on `/write`, `/edit/[slug]`, `/admin`, and `POST/PUT/DELETE /api/posts`.
+- **Admin Panel (`/admin`):** Manage theses, moderate/hide/delete comments, adjust user roles & subscription tiers, and export newsletter subscribers to **CSV**.
+- **3-Tier Subscriptions with PPP Pricing (`/pricing`):** Server-side single-source-of-truth PPP pricing table covering Egypt, MENA, GCC, and Global USD (Free / Standard / Plus, monthly & yearly), wired to **Stripe Hosted Checkout** and an HMAC-SHA256 verified **Stripe Webhook** (`/api/stripe/webhook`).
+- **Security Hardening:** Sliding-window rate limiting on auth, comments, and newsletter APIs, strict Zod validation, and HTTP security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`).
 
 ---
 
@@ -24,89 +38,55 @@
 
 ---
 
-## Key Features
-
-- **Arabic RTL Long-Form Reading Experience:** Styled with `Noto Naskh Arabic` for extended prose and `IBM Plex Sans Arabic` for UI elements, persisted light/dark mode, a reading progress bar, and a sticky scroll-spy Table of Contents.
-- **In-Browser Thesis Editor (`/write` & `/edit/[slug]`):**
-  - Split-pane Markdown editor with live rendered preview.
-  - **Interactive 10-point Thesis Standards Checklist** built into the editor.
-  - Automatic **word count progress tracker** targeting **4,500+ words**.
-  - **Insert Empty Structural Template** button for headings, fact vs. analysis separation, comparison tables, Steelman section, and source list.
-  - Local browser draft autosave.
-- **Technical & Mathematical Support:** GitHub-Flavored Markdown tables (`remark-gfm`), inline and block **LaTeX** math (`KaTeX`, kept properly LTR inside RTL pages), and syntax-highlighted code blocks (`highlight.js`) with one-click copy.
-- **Discovery & Engagement:** Category filtering across all six pillars, clickable tags, instant search, nested comments/replies, and a weekly newsletter signup.
-- **Portable File-Based Content:** Every thesis is stored as a plain `.md` file with YAML frontmatter under `content/posts/`.
-
----
-
-## Thesis Quality Standards
-
-1. Target length: **4,500+ words**
-2. **3–5 verified sources** per section and sub-section
-3. Every statistic or number cited directly to its source
-4. Reference **comparison tables, data breakdowns, or timelines**
-5. Cohesive narrative flow connecting all sections
-6. Clear definitions for technical terms on first appearance
-7. Explicit separation of **description (facts/data)** and **analysis (author's view)**
-8. **Steelman** of the strongest opposing argument before responding
-9. Conclusion with concrete, actionable takeaways
-10. Final pre-publication review for citation depth and analytical completeness
-
----
-
 ## Project Structure
 
 ```text
-├── content/posts/          # Thesis & planning outline Markdown files (.md)
-├── data/                   # Comments & newsletter subscribers (.json)
+├── content/posts/          # Initial planning outlines (.md) seeded into SQLite
+├── data/                   # Runtime SQLite database (mimar.db — gitignored)
+├── prisma/schema.prisma    # Optional PostgreSQL migration blueprint
 ├── public/images/          # Cover illustrations
+├── .env.example            # Environment variable template
 └── src/
     ├── app/
-    │   ├── api/            # REST endpoints: posts, comments, newsletter
+    │   ├── account/        # User profile, role & subscription status
+    │   ├── admin/          # Protected Admin Dashboard
+    │   ├── api/            # auth / admin / posts / comments / newsletter / stripe
     │   ├── about/          # Editorial standards & Markdown/LaTeX cheat sheet
-    │   ├── edit/[slug]/    # Edit an existing thesis or outline
+    │   ├── edit/[slug]/    # Protected thesis editor
+    │   ├── login/          # Sign in page
     │   ├── posts/[slug]/   # Thesis reading view
-    │   ├── write/          # Split-pane thesis editor
-    │   ├── globals.css     # RTL design system (Light / Dark themes)
-    │   ├── layout.tsx      # Root layout & Arabic/mono Google Fonts
-    │   └── page.tsx        # Homepage with 6 pillars & searchable archive
-    ├── components/         # Interactive UI components
-    └── lib/                # Markdown CRUD, JSON storage, and shared types
+    │   ├── pricing/        # 3-tier PPP subscription page
+    │   ├── register/       # Sign up page (country + optional WhatsApp)
+    │   └── write/          # Protected split-pane thesis editor
+    ├── components/         # Header, PricingClient, AdminDashboard, PostEditor, etc.
+    └── lib/                # db.ts (node:sqlite), auth.ts, security.ts, pricing.ts
 ```
 
 ---
 
 ## Getting Started
 
-### 1. Run Locally
-
-**Prerequisites:** Node.js 20+ and npm.
+**Prerequisites:** Node.js 22+ and npm.
 
 ```bash
 git clone https://github.com/Youssef-osama33/mimar-ai-blog.git
 cd mimar-ai-blog
+cp .env.example .env
 npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Open [http://localhost:3000](http://localhost:3000).
 
-### 2. Production Build
+- Default local Admin (seeded automatically on first run — **change in production via `.env`**):
+  - `ADMIN_EMAIL` (default: `admin@mimar-ai.local`)
+  - `ADMIN_PASSWORD` (default: `MimarAdmin2026!`)
+
+### Production Build (VPS)
 
 ```bash
 npm run build
 npm start
 ```
 
-### 3. Deploy Online (Vercel)
-
-1. Go to [vercel.com](https://vercel.com) and sign in with GitHub.
-2. Click **Add New → Project** and import `Youssef-osama33/mimar-ai-blog`.
-3. Keep the default Next.js build settings and click **Deploy**.
-
----
-
-## Production Notes
-
-- **Persistence:** Content, comments, and newsletter signups are currently stored on the local filesystem (`content/posts/*.md` and `data/*.json`). On serverless platforms like Vercel, editing/publishing from `/write`, comments, and newsletter writes will not persist across deployments — connect a database (e.g., PostgreSQL with Prisma) before opening public writes.
-- **Security:** Add authentication before exposing `/write`, `/edit`, and delete actions publicly.
+Configure `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and the four `STRIPE_PRICE_*` variables in `.env` on your paid host to enable live Stripe Checkout payments.

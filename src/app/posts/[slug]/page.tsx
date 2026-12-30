@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, Pencil } from "lucide-react";
+import { getCurrentUser, isStaff } from "@/lib/auth";
 import { getPostBySlug, getRelatedPosts } from "@/lib/posts";
 import { getCommentsBySlug } from "@/lib/store";
 import { getCategoryMeta } from "@/lib/types";
@@ -29,7 +30,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const post = getPostBySlug(slug);
+  const post = await getPostBySlug(slug);
   if (!post) return { title: "الأطروحة غير موجودة" };
   return {
     title: post.title,
@@ -43,11 +44,19 @@ export default async function PostPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const post = getPostBySlug(slug);
+  const [post, user] = await Promise.all([
+    getPostBySlug(slug),
+    getCurrentUser(),
+  ]);
   if (!post) notFound();
 
-  const comments = getCommentsBySlug(slug);
-  const related = getRelatedPosts(post, 2);
+  const staff = isStaff(user);
+  if (post.status === "draft" && !staff) notFound();
+
+  const [comments, related] = await Promise.all([
+    getCommentsBySlug(slug),
+    getRelatedPosts(post, 2),
+  ]);
   const catMeta = getCategoryMeta(post.category);
 
   return (
@@ -99,13 +108,15 @@ export default async function PostPage({
                 هذه الصفحة تحتوي على <strong>الهيكل التخطيطي فقط</strong> —
                 الأطروحة نفسها يكتبها الكاتب بنفسه بالكامل.
               </span>
-              <Link
-                href={`/edit/${encodeURIComponent(post.slug)}`}
-                className="btn btn-primary btn-sm"
-              >
-                <Pencil size={13} />
-                <span>ابدأ الكتابة في المحرر</span>
-              </Link>
+              {staff && (
+                <Link
+                  href={`/edit/${encodeURIComponent(post.slug)}`}
+                  className="btn btn-primary btn-sm"
+                >
+                  <Pencil size={13} />
+                  <span>ابدأ الكتابة في المحرر</span>
+                </Link>
+              )}
             </div>
           )}
 
@@ -124,7 +135,7 @@ export default async function PostPage({
               </div>
             </div>
 
-            <PostActions slug={post.slug} />
+            <PostActions slug={post.slug} canManage={staff} />
           </div>
         </header>
 

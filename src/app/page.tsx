@@ -13,9 +13,11 @@ export default async function HomePage({
   searchParams: Promise<{ category?: string; tag?: string }>;
 }) {
   const params = await searchParams;
-  const posts = getAllPosts();
-  const tags = getAllTags();
-  const subscriberCount = getSubscriberCount();
+  const [posts, tags, subscriberCount] = await Promise.all([
+    getAllPosts(),
+    getAllTags(),
+    getSubscriberCount(),
+  ]);
 
   const publishedCount = posts.filter((p) => p.status === "published").length;
   const outlinesCount = posts.filter((p) => p.status !== "published").length;
